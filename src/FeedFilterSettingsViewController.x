@@ -19,6 +19,13 @@
 #define RF_VERSION "dev" // the Makefile passes the real version
 #endif
 
+// SDKs before iOS 17 don't declare the trait or the method; the code below only runs on iOS 17+.
+#if !defined(__IPHONE_17_0)
+@interface UIViewController (RFCompatTraits)
+- (void)registerForTraitChanges:(NSArray *)traits withHandler:(void (^)(UIViewController *, UITraitCollection *))handler;
+@end
+#endif
+
 #pragma mark - The filter rows
 
 typedef struct {
@@ -1236,11 +1243,14 @@ static void RFKeepTableInSheet(UITableView *table) {
   self.tableView.separatorStyle = UITableViewCellSeparatorStyleNone;
   self.tableView.sectionHeaderTopPadding = 0;
   // Header and footer heights follow the text size, so recalculate them when it changes.
-  if (@available(iOS 17.0, *))
-    [self registerForTraitChanges:@[ UITraitPreferredContentSizeCategory.class ]
-                      withHandler:^(UIViewController *controller, UITraitCollection *previous) {
-                        [((UITableViewController *)controller).tableView reloadData];
-                      }];
+  if (@available(iOS 17.0, *)) {
+    Class contentSizeTrait = NSClassFromString(@"UITraitPreferredContentSizeCategory");
+    if (contentSizeTrait)
+      [self registerForTraitChanges:@[ contentSizeTrait ]
+                        withHandler:^(UIViewController *controller, UITraitCollection *previous) {
+                          [((UITableViewController *)controller).tableView reloadData];
+                        }];
+  }
   self.tableView.backgroundColor = UIColor.systemBackgroundColor;
   RFApplyTheme(self.tableView, @selector(setBackgroundColor:), @selector(bodyColor));
   // Grouped tables otherwise add a separate empty area above the first header.
