@@ -1,0 +1,33 @@
+name: Build sideload IPA
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ipa:
+    runs-on: macos-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download base Reddit IPA
+        env:
+          GH_TOKEN: ${{ secrets.RF_BUILD_TOKEN }}
+        run: gh release download base --repo kaiffeetasse/rf-build --pattern 'RedditApp-base.ipa' --dir "$RUNNER_TEMP"
+
+      - name: Unit tests
+        run: tests/run.sh
+
+      - name: Build IPA
+        run: ./build-ipa.sh "$RUNNER_TEMP/RedditApp-base.ipa"
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: RedditFilter-ipa
+          path: packages/*.ipa
+          compression-level: 0
+          if-no-files-found: error
