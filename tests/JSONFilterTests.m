@@ -75,6 +75,20 @@ int main(void) {
     NSArray *optimizedEdges = Filter(media, @"OptimizedRecommendedMedia", ads)[@"data"][@"recommendedMediaFeed"][@"elements"][@"edges"];
     Check(optimizedEdges.count == 1, @"Remove ads from the optimized media feed");
     Check([Filter(media, @"RecommendedMedia", off) isEqual:media], @"Promoted off leaves media feed ads");
+    // Promoted feed cards are swapped for an empty card with a filter id, so the post pager
+    // (which takes the base64 post id from the card's id) has no ad to swipe on to.
+    NSDictionary *promotedCard = @{@"__typename": @"CellGroup", @"id": @"dDNfYWRfMQ==",
+                                   @"cells": @[@{@"__typename": @"TitleCell"}], @"adPayload": @{@"id": @"a"}};
+    NSDictionary *organicCard = @{@"__typename": @"CellGroup", @"id": @"dDNfcG9zdA==",
+                                  @"cells": @[@{@"__typename": @"TitleCell"}]};
+    NSDictionary *feedWithAd = Feed(@[organicCard, promotedCard]);
+    NSArray *feedEdges = Filter(feedWithAd, @"HomeFeedSdui", ads)[@"data"][@"homeV3"][@"elements"][@"edges"];
+    Check(feedEdges.count == 2 && [feedEdges[0][@"node"][@"id"] isEqual:@"dDNfcG9zdA=="], @"Keep organic feed cards");
+    NSDictionary *swapped = feedEdges[1][@"node"];
+    Check([swapped[@"__typename"] isEqual:@"CellGroup"] && [swapped[@"cells"] count] == 0 &&
+              [swapped[@"id"] hasPrefix:@"redditfilter-"] && ![swapped[@"id"] isEqual:promotedCard[@"id"]],
+          @"Swap a promoted feed card for an empty card the post pager can't load");
+    Check([Filter(feedWithAd, @"HomeFeedSdui", off) isEqual:feedWithAd], @"Promoted off leaves feed cards alone");
 
     // Block trackers.
     NSURL *(^U)(NSString *) = ^(NSString *s) { return [NSURL URLWithString:s]; };
